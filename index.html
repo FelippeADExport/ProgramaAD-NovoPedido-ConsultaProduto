@@ -328,25 +328,37 @@ if ('serviceWorker' in navigator) {
   <div class="tab-content" id="tab-consulta">
     <div class="main">
       <div class="page-head">
-        <div><h1 class="page-title">Consulta de produto</h1><div class="page-sub">Escolha formato e produto, ou busque pelo código.</div></div>
+        <div><h1 class="page-title">Consulta de produto</h1><div class="page-sub">Clique em um produto para ver todas as informações.</div></div>
       </div>
 
       <section class="section">
         <div class="section-body">
           <div class="grid grid-3">
-            <div><label for="cns-formato">Formato</label><select id="cns-formato" onchange="cnsOnFormatoChange()"><option value="">Selecione...</option></select></div>
-            <div><label for="cns-nome">Produto</label><select id="cns-nome" onchange="cnsOnNomeChange()" disabled><option value="">Selecione o formato primeiro</option></select></div>
-            <div><label for="cns-codigo">Código</label>
-              <div class="autocomplete-wrap">
-                <input type="text" id="cns-codigo" placeholder="Buscar por código ou nome" autocomplete="off" oninput="cnsOnCodigoInput()">
-                <div class="autocomplete-list hidden" id="cns-codigo-dd"></div>
-              </div>
+            <div><label for="cns-formato">Formato</label><select id="cns-formato" onchange="cnsOnFormatoChange()"><option value="">Todos os formatos</option></select></div>
+            <div><label for="cns-nome">Produto</label><select id="cns-nome" onchange="cnsOnNomeChange()"><option value="">Selecione...</option></select></div>
+            <div><label for="cns-codigo">Nome ou código</label>
+              <input type="search" id="cns-codigo" placeholder="Digite para filtrar" autocomplete="off" oninput="cnsFiltrar()">
             </div>
           </div>
         </div>
       </section>
 
+      <div id="cns-lista">
+        <div id="cns-contagem" class="contagem"></div>
+        <div id="cns-grid" class="cns-grid"></div>
+        <div id="cns-empty" class="cns-empty hidden"><strong>Nenhum produto encontrado</strong>Ajuste os filtros acima.</div>
+      </div>
+
       <div id="cns-resultado" class="hidden">
+        <div class="cns-nav">
+          <button class="btn btn-secondary btn-sm" onclick="cnsVoltar()">← Voltar à lista</button>
+          <div class="cns-nav-titulo" id="cns-nav-titulo"></div>
+          <div class="cns-nav-setas">
+            <button class="btn btn-secondary btn-icon" id="cns-prev" onclick="cnsNavProduto(-1)" title="Produto anterior (←)" aria-label="Produto anterior">‹</button>
+            <span id="cns-nav-pos"></span>
+            <button class="btn btn-secondary btn-icon" id="cns-next" onclick="cnsNavProduto(1)" title="Próximo produto (→)" aria-label="Próximo produto">›</button>
+          </div>
+        </div>
         <div class="cns-layout">
           <div class="cns-galeria">
             <div id="cns-foto-main-wrap" class="cns-foto-main" onclick="cnsZoomFoto(this)" title="Ampliar foto">
@@ -382,9 +394,6 @@ if ('serviceWorker' in navigator) {
           <div class="cns-pack-tabs" id="cns-pack-tabs"></div>
           <div class="cns-pack-3" id="cns-pack-box"></div>
         </div>
-      </div>
-
-      <div id="cns-empty" class="cns-empty"><strong>Nenhum produto selecionado</strong>Use os campos acima para encontrar um produto.</div>
 
       <div class="cns-secao">
         <div class="cns-secao-head">
@@ -408,6 +417,7 @@ if ('serviceWorker' in navigator) {
           <div class="legenda-item"><span class="legenda-cod">LE</span><span>Ambientes residenciais e comerciais com e sem acesso a rua, como banheiros, salas, quartos, cozinhas, garagens, varandas, áreas molhadas como calçadas e ambientes externos.</span></div>
         </div>
       </div>
+      </div><!-- fim #cns-resultado -->
     </div>
   </div>
 
@@ -703,6 +713,10 @@ if ('serviceWorker' in navigator) {
               <div class="lista-head">
                 <div class="opt-titulo">Produtos selecionados</div>
                 <button class="btn btn-secondary btn-xs" onclick="catLimparSelecionados()">Limpar lista</button>
+              </div>
+              <div class="opt-linha cat-ordem-chave">
+                <button class="cat-toggle active" id="catOrdemGrupo" onclick="catSetAgrupar(true)" title="Agrupa por tamanho e acabamento (ex.: 60x60 Brilhante, 60x60 Ext.)">Agrupar por formato</button>
+                <button class="cat-toggle" id="catOrdemLista" onclick="catSetAgrupar(false)" title="Mantém a ordem em que os produtos foram inseridos">Ordem da lista</button>
               </div>
               <div id="catListaSelecionados"><div class="vazio">Nenhum produto selecionado</div></div>
             </div>

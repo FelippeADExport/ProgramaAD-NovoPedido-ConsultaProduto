@@ -95,15 +95,43 @@ function catAdicionarDaLista(){const cod=document.getElementById('catFiltroProdu
 function _catAdd(cod){const p=PRODUCTS.find(x=>x.codigo&&x.codigo.toUpperCase()===cod.toUpperCase());if(!p){showToast('Produto não encontrado: '+cod,'error');return;}if(catSelecionados.find(x=>x.produto.codigo===p.codigo)){showToast('Já adicionado','error');return;}catSelecionados.push(_catNovoItem(p));catRenderSelecionados();showToast('Adicionado: '+(p.nome||p.codigo),'success');}
 function catRemoverProduto(idx){catSelecionados.splice(idx,1);catRenderSelecionados();}
 function catMoverProduto(idx,dir){const ni=idx+dir;if(ni<0||ni>=catSelecionados.length)return;[catSelecionados[idx],catSelecionados[ni]]=[catSelecionados[ni],catSelecionados[idx]];catRenderSelecionados();}
+// AGRUPAMENTO: tamanho + acabamento (ex.: 60x60 Brilhante, 60x60 Ext., 58x120 Polido)
+// Grupos e tamanhos seguem a ordem em que aparecem pela 1ª vez na lista.
+let catAgrupar=true;
+function catSetAgrupar(on){
+  catAgrupar=on;
+  document.getElementById('catOrdemGrupo')?.classList.toggle('active',on);
+  document.getElementById('catOrdemLista')?.classList.toggle('active',!on);
+  catRenderSelecionados();
+}
+function _catTamanho(p){const m=String(p.formato||'').match(/(\d+(?:[.,]\d+)?)\s*[xX×]\s*(\d+(?:[.,]\d+)?)/);return m?m[1]+'x'+m[2]:(p.formato||'—');}
+function _catAcabamento(p){return (/\bEXT\b/i.test(p.nome||'')||/extern/i.test(p.superficie||''))?'Ext.':(String(p.superficie||'').trim()||'—');}
+function _catGrupo(p){return _catTamanho(p)+' '+_catAcabamento(p);}
+// Lista na ordem usada na tela e no PDF
+function catOrdenados(){
+  if(!catAgrupar)return catSelecionados.slice();
+  const rTam={},rGrp={};
+  catSelecionados.forEach(it=>{const t=_catTamanho(it.produto),g=_catGrupo(it.produto);if(!(t in rTam))rTam[t]=Object.keys(rTam).length;if(!(g in rGrp))rGrp[g]=Object.keys(rGrp).length;});
+  return catSelecionados.map((it,i)=>({it,i})).sort((a,b)=>
+    (rTam[_catTamanho(a.it.produto)]-rTam[_catTamanho(b.it.produto)])||(rGrp[_catGrupo(a.it.produto)]-rGrp[_catGrupo(b.it.produto)])||(a.i-b.i)
+  ).map(x=>x.it);
+}
 function catRenderSelecionados(){
   const el=document.getElementById('catListaSelecionados');const cnt=document.getElementById('catContador');if(cnt)cnt.textContent=catSelecionados.length;
   if(!el)return;if(!catSelecionados.length){el.innerHTML='<div class="vazio">Nenhum produto selecionado. Use os filtros ou a busca acima.</div>';return;}
   const sp=_isOn('catMostrarPreco'),sf=_isOn('catMostrarFob'),se=_isOn('catMostrarExw');
-  el.innerHTML=catSelecionados.map((it,i)=>`<div class="cat-item">
-    <div class="cat-item-ordem">
+  const lista=catOrdenados();
+  const nGrp={};if(catAgrupar)lista.forEach(it=>{const g=_catGrupo(it.produto);nGrp[g]=(nGrp[g]||0)+1;});
+  let grpAtual=null;
+  el.innerHTML=lista.map(it=>{
+    const i=catSelecionados.indexOf(it);
+    let cab='';
+    if(catAgrupar){const g=_catGrupo(it.produto);if(g!==grpAtual){grpAtual=g;cab=`<div class="cat-grupo">${esc(g)} <span>${nGrp[g]}</span></div>`;}}
+    return cab+`<div class="cat-item">
+    ${catAgrupar?'':`<div class="cat-item-ordem">
       <button class="btn btn-secondary btn-xs" onclick="catMoverProduto(${i},-1)" ${i===0?'disabled':''} title="Subir">↑</button>
       <button class="btn btn-secondary btn-xs" onclick="catMoverProduto(${i},1)" ${i===catSelecionados.length-1?'disabled':''} title="Descer">↓</button>
-    </div>
+    </div>`}
     <div class="cat-item-info">
       <div class="cat-item-nome">${esc(it.produto.nome||'')}</div>
       <div class="sub">${esc(it.produto.codigo||'')}, ${esc(it.produto.formato||'')}</div>
@@ -114,5 +142,5 @@ function catRenderSelecionados(){
       <input type="text" class="input-sm" maxlength="100" placeholder="Comentário no PDF (ex.: Estoque: 500 m²)" value="${esc(it.comentario||'')}" oninput="catSelecionados[${i}].comentario=this.value">
     </div>
     <button class="btn btn-sm btn-danger btn-icon" onclick="catRemoverProduto(${i})" title="Remover da lista" aria-label="Remover da lista">🗑️</button>
-  </div>`).join('');
+  </div>`;}).join('');
 }

@@ -357,8 +357,10 @@ async function gerarCatalogoPdf(){
     if(loAImg)_addImgProp(doc,loAImg,'PNG',W-mr-42,H-17,42,12,'right','logo_ad');
 
     // ── PÁGINAS DE PRODUTO ─────────────────────────
-    for(const [prodIdx,it] of catSelecionados.entries()){
-      if(prodIdx%3===0){status.textContent='Gerando PDF... produto '+(prodIdx+1)+' de '+catSelecionados.length;await _catYield();} // libera o navegador a cada 3 produtos
+    // Ordem: agrupada por tamanho+acabamento ou a ordem da lista (chave na aba Catálogo)
+    const ordem=catOrdenados();
+    for(const [prodIdx,it] of ordem.entries()){
+      if(prodIdx%3===0){status.textContent='Gerando PDF... produto '+(prodIdx+1)+' de '+ordem.length;await _catYield();} // libera o navegador a cada 3 produtos
       doc.addPage();
       const p=it.produto;
       let y=10;
@@ -523,7 +525,7 @@ async function gerarCatalogoPdf(){
 
     // Packing ao final (uma vez para todos os produtos)
     if(doPack){status.textContent='Gerando PDF... packing';await _catYield();}
-    if(doPack)await _drawPackingFinal(doc,catSelecionados,packAm,packEu,mainLang,W,H,ml,mr,cw,getLoFornImg,getLoAdImg,showFob,showExw);
+    if(doPack)await _drawPackingFinal(doc,ordem,packAm,packEu,mainLang,W,H,ml,mr,cw,getLoFornImg,getLoAdImg,showFob,showExw);
 
     // Salvar: gera o arquivo UMA vez só e reaproveita para baixar e para o botão "Abrir PDF"
     status.textContent='Salvando arquivo...';await _catYield();

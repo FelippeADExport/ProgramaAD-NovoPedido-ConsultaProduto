@@ -193,82 +193,126 @@ function listaRender(){
     </tr>`).join('');
 }
 
+// ============================================================
+// LISTA EM CARDS (padrão: todos os produtos) + filtros
+// ============================================================
+let _cnsLista=[];      // produtos visíveis na grade (ordem usada pelas setas)
+let _cnsAtual=null;    // produto aberto na tela de detalhe
+
 function cnsInit(){
   const sel=document.getElementById('cns-formato');
   if(!sel) return;
-  if(!PRODUCTS||!PRODUCTS.length){
-    // produtos ainda não carregaram — mostrar estado vazio sem erro
-    sel.innerHTML='<option value="">Selecione...</option>';
-    return;
-  }
-  const formatos=[...new Set(PRODUCTS.map(p=>(p.formato||'').trim()).filter(Boolean))].sort();
+  const formatos=[...new Set((PRODUCTS||[]).map(p=>(p.formato||'').trim()).filter(Boolean))].sort();
   const cur=sel.value;
-  sel.innerHTML='<option value="">Selecione...</option>'+formatos.map(f=>`<option value="${f}">${f}</option>`).join('');
-  if(cur) sel.value=cur;
+  sel.innerHTML='<option value="">Todos os formatos</option>'+formatos.map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join('');
+  if(formatos.includes(cur)) sel.value=cur;
+  cnsPreencherProdutos();
+  cnsFiltrar(true);
+}
+
+// Select "Produto": produtos do formato escolhido (ou todos)
+function cnsPreencherProdutos(){
+  const f=document.getElementById('cns-formato').value;
+  const s=document.getElementById('cns-nome');
+  const lista=(PRODUCTS||[]).filter(p=>!f||p.formato===f);
+  s.innerHTML='<option value="">Selecione...</option>'+lista.map(p=>`<option value="${esc(p.codigo)}">${esc(p.nome||p.codigo)}${f?'':' · '+esc(p.formato||'')}</option>`).join('');
 }
 
 function cnsOnFormatoChange(){
-  const f=document.getElementById('cns-formato').value;
-  const s=document.getElementById('cns-nome');
-  s.disabled=!f;
-  s.innerHTML='<option value="">Selecione o nome...</option>';
-  document.getElementById('cns-codigo').value='';
-  if(!f){cnsClearResult();return;}
-  PRODUCTS.filter(p=>(p.formato||'').trim()===f.trim()).forEach(p=>{
-    const o=document.createElement('option');o.value=p.codigo;o.textContent=p.nome||p.codigo;s.appendChild(o);
-  });
-  cnsClearResult();
+  cnsPreencherProdutos();
+  cnsFiltrar();
 }
 
 function cnsOnNomeChange(){
-  const c=document.getElementById('cns-nome').value;if(!c){cnsClearResult();return;}
+  const c=document.getElementById('cns-nome').value;if(!c)return;
   const p=PRODUCTS.find(x=>String(x.codigo)===String(c));if(!p)return;
-  document.getElementById('cns-codigo').value=p.codigo;
+  // Limpa o texto para o produto escolhido estar na lista das setas
+  document.getElementById('cns-codigo').value='';
+  cnsFiltrar(true);
   cnsShowProduto(p);
 }
 
-function cnsOnCodigoInput(){
-  const v=document.getElementById('cns-codigo').value.trim();
-  const dd=document.getElementById('cns-codigo-dd');
-  if(!v){dd.classList.add('hidden');return;}
-  const m=PRODUCTS.filter(p=>String(p.codigo).toLowerCase().includes(v.toLowerCase())||p.nome.toLowerCase().includes(v.toLowerCase())).slice(0,10);
-  if(!m.length){dd.classList.add('hidden');return;}
-  dd.innerHTML=m.map(p=>`<div class="autocomplete-item" onmousedown="cnsSelectByCodigo('${esc(p.codigo)}')" ontouchstart="cnsSelectByCodigo('${esc(p.codigo)}')">`
-    +`<strong>${esc(p.codigo)} — ${esc(p.nome)}</strong><small>${esc(p.formato)}</small></div>`).join('');
-  dd.classList.remove('hidden');
+// manterDetalhe=true: só atualiza a grade sem fechar o produto aberto
+function cnsFiltrar(manterDetalhe){
+  const f=document.getElementById('cns-formato').value;
+  const q=(document.getElementById('cns-codigo').value||'').trim().toLowerCase();
+  _cnsLista=(PRODUCTS||[]).filter(p=>(!f||p.formato===f)&&(!q||String(p.nome||'').toLowerCase().includes(q)||String(p.codigo||'').toLowerCase().includes(q)));
+  cnsRenderGrid();
+  if(manterDetalhe!==true) cnsVoltar();
 }
 
-// Fechar dropdown ao clicar/tocar fora
-document.addEventListener('mousedown', e=>{
-  const dd=document.getElementById('cns-codigo-dd');
-  const inp=document.getElementById('cns-codigo');
-  if(dd&&inp&&!dd.contains(e.target)&&e.target!==inp) dd.classList.add('hidden');
+function cnsRenderGrid(){
+  const grid=document.getElementById('cns-grid');
+  if(!grid) return;
+  document.getElementById('cns-contagem').textContent=_cnsLista.length?_cnsLista.length+' produto(s)':'';
+  document.getElementById('cns-empty').classList.toggle('hidden',!!_cnsLista.length||!(PRODUCTS||[]).length);
+  grid.innerHTML=_cnsLista.map((p,i)=>{
+    const foto=p.imagem||'';
+    const id=cnsExtractId(foto);
+    return `<button type="button" class="cns-card" onclick="cnsAbrirIdx(${i})">
+      <div class="cns-card-foto">${foto?`<img loading="lazy" alt="" src="${esc(foto)}" data-id="${esc(id)}" onerror="cnsCardFotoErro(this)">`:'<span>Sem foto</span>'}</div>
+      <div class="cns-card-info">
+        <div class="cns-card-nome">${esc(p.nome||p.codigo||'—')}</div>
+        <div class="cns-card-linha"><span>Medida</span>${esc(p.formato||'—')}</div>
+        <div class="cns-card-linha"><span>Cor</span>${esc(p.cor||'—')}</div>
+        <div class="cns-card-linha"><span>Acabamento</span>${esc(p.superficie||'—')}</div>
+      </div>
+    </button>`;
+  }).join('');
+}
+
+// Miniatura do card: tenta a URL original (já fica no cache offline) e depois as alternativas
+function cnsCardFotoErro(img){
+  const next=cnsBuildUrl(img.dataset.id,img._tried=(img._tried===undefined?0:img._tried+1));
+  if(next) img.src=next;
+  else img.parentNode.innerHTML='<span>Sem foto</span>';
+}
+
+function cnsAbrirIdx(i){const p=_cnsLista[i];if(p)cnsShowProduto(p);}
+
+// Posição pelo código (os objetos são recriados quando os produtos recarregam)
+function _cnsPos(p){return p?_cnsLista.findIndex(x=>x.codigo===p.codigo):-1;}
+
+function cnsNavProduto(dir){
+  if(!_cnsAtual||_cnsLista.length<2) return;
+  let i=_cnsPos(_cnsAtual);
+  if(i<0) return;
+  i=(i+dir+_cnsLista.length)%_cnsLista.length;
+  cnsShowProduto(_cnsLista[i]);
+}
+
+function cnsVoltar(){
+  _cnsAtual=null;
+  document.getElementById('cns-resultado').classList.add('hidden');
+  document.getElementById('cns-lista').classList.remove('hidden');
+  document.getElementById('cns-nome').value='';
+}
+
+// Setas do teclado trocam de produto (quando o zoom de foto não está aberto)
+document.addEventListener('keydown',e=>{
+  if(!_cnsAtual||!document.getElementById('tab-consulta')?.classList.contains('active')) return;
+  const zoom=document.getElementById('cns-zoom-modal');
+  if(zoom&&zoom.style.display!=='none') return;
+  if(/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')) return;
+  if(e.key==='ArrowLeft') cnsNavProduto(-1);
+  if(e.key==='ArrowRight') cnsNavProduto(1);
+  if(e.key==='Escape') cnsVoltar();
 });
-document.addEventListener('touchstart', e=>{
-  const dd=document.getElementById('cns-codigo-dd');
-  const inp=document.getElementById('cns-codigo');
-  if(dd&&inp&&!dd.contains(e.target)&&e.target!==inp) dd.classList.add('hidden');
-},{passive:true});
-
-function cnsSelectByCodigo(codigo){
-  const p=PRODUCTS.find(x=>String(x.codigo)===String(codigo));if(!p)return;
-  const dd=document.getElementById('cns-codigo-dd');if(dd)dd.classList.add('hidden');
-  document.getElementById('cns-codigo').value=p.codigo;
-  // Sincronizar selects
-  const fs=document.getElementById('cns-formato');
-  if(fs)fs.value=p.formato;
-  cnsOnFormatoChange();
-  setTimeout(()=>{
-    const ns=document.getElementById('cns-nome');if(ns)ns.value=p.codigo;
-    cnsShowProduto(p);
-  },50);
-}
 
 function cnsVal(v){return(v===undefined||v===null||v===''||v===0)?'—':String(v);}
 
 function cnsShowProduto(p){
-  document.getElementById('cns-empty').style.display='none';
+  _cnsAtual=p;
+  document.getElementById('cns-lista').classList.add('hidden');
   document.getElementById('cns-resultado').classList.remove('hidden');
+  document.getElementById('cns-nome').value=p.codigo;
+  document.getElementById('cns-nav-titulo').textContent=p.nome||p.codigo||'';
+  const pos=_cnsPos(p);
+  document.getElementById('cns-nav-pos').textContent=pos>=0?(pos+1)+' / '+_cnsLista.length:'';
+  const multi=_cnsLista.length>1&&pos>=0;
+  document.getElementById('cns-prev').disabled=!multi;
+  document.getElementById('cns-next').disabled=!multi;
+  window.scrollTo({top:0});
 
   // Foto
   const img=document.getElementById('cns-foto');
@@ -427,11 +471,4 @@ function cnsSelectThumb(wrap,url){
   // Sincronizar zoom se aberto
   const modal=document.getElementById('cns-zoom-modal');
   if(modal&&modal.style.display!=='none') cnsZoomUpdate();
-}
-
-function cnsClearResult(){
-  document.getElementById('cns-resultado').classList.add('hidden');
-  document.getElementById('cns-empty').style.display='';
-  document.getElementById('cns-codigo').value='';
-  const t=document.getElementById('cns-thumbs');if(t)t.innerHTML='';
 }
