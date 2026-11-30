@@ -19,7 +19,7 @@ function catAbrirPdf(){
 }
 function catLimparSelecionados(){
   if(!catSelecionados.length)return;
-  catSelecionados=[];catRenderSelecionados();showToast('Lista limpa','');
+  catSelecionados=[];catGrupoOrdem=[];catRenderSelecionados();showToast('Lista limpa','');
 }
 function catToggle_EuroPallet(){
   const btn=document.getElementById('catMostrarEuroPallet');
@@ -107,31 +107,69 @@ function catSetAgrupar(on){
 function _catTamanho(p){const m=String(p.formato||'').match(/(\d+(?:[.,]\d+)?)\s*[xX×]\s*(\d+(?:[.,]\d+)?)/);return m?m[1]+'x'+m[2]:(p.formato||'—');}
 function _catAcabamento(p){return (/\bEXT\b/i.test(p.nome||'')||/extern/i.test(p.superficie||''))?'Ext.':(String(p.superficie||'').trim()||'—');}
 function _catGrupo(p){return _catTamanho(p)+' '+_catAcabamento(p);}
+// Ordem manual dos grupos (setas no título do grupo). Vazia = automática por tamanho.
+// Grupos novos que não estão nela entram no final, na ordem automática.
+let catGrupoOrdem=[];
+function _catGruposAuto(){
+  const rTam={},rGrp={};
+  catSelecionados.forEach(it=>{const t=_catTamanho(it.produto),g=_catGrupo(it.produto);if(!(t in rTam))rTam[t]=Object.keys(rTam).length;if(!(g in rGrp))rGrp[g]=Object.keys(rGrp).length;});
+  return Object.keys(rGrp).sort((a,b)=>{
+    const ta=_catTamanho(catSelecionados.find(it=>_catGrupo(it.produto)===a).produto),tb=_catTamanho(catSelecionados.find(it=>_catGrupo(it.produto)===b).produto);
+    return (rTam[ta]-rTam[tb])||(rGrp[a]-rGrp[b]);
+  });
+}
+function _catGruposOrdem(){
+  const auto=_catGruposAuto();
+  const man=catGrupoOrdem.filter(g=>auto.includes(g));
+  return man.concat(auto.filter(g=>!man.includes(g)));
+}
 // Lista na ordem usada na tela e no PDF
 function catOrdenados(){
   if(!catAgrupar)return catSelecionados.slice();
-  const rTam={},rGrp={};
-  catSelecionados.forEach(it=>{const t=_catTamanho(it.produto),g=_catGrupo(it.produto);if(!(t in rTam))rTam[t]=Object.keys(rTam).length;if(!(g in rGrp))rGrp[g]=Object.keys(rGrp).length;});
+  const ordem=_catGruposOrdem();
   return catSelecionados.map((it,i)=>({it,i})).sort((a,b)=>
-    (rTam[_catTamanho(a.it.produto)]-rTam[_catTamanho(b.it.produto)])||(rGrp[_catGrupo(a.it.produto)]-rGrp[_catGrupo(b.it.produto)])||(a.i-b.i)
+    (ordem.indexOf(_catGrupo(a.it.produto))-ordem.indexOf(_catGrupo(b.it.produto)))||(a.i-b.i)
   ).map(x=>x.it);
+}
+function catMoverGrupo(g,dir){
+  const ordem=_catGruposOrdem();const i=ordem.indexOf(g),ni=i+dir;
+  if(i<0||ni<0||ni>=ordem.length)return;
+  [ordem[i],ordem[ni]]=[ordem[ni],ordem[i]];
+  catGrupoOrdem=ordem;catRenderSelecionados();
+}
+// No modo agrupado, ↑↓ do produto troca de lugar com o vizinho do mesmo grupo
+function catMoverNoGrupo(idx,dir){
+  const it=catSelecionados[idx];const g=_catGrupo(it.produto);
+  const doGrupo=catOrdenados().filter(x=>_catGrupo(x.produto)===g);
+  const viz=doGrupo[doGrupo.indexOf(it)+dir];if(!viz)return;
+  const j=catSelecionados.indexOf(viz);
+  [catSelecionados[idx],catSelecionados[j]]=[catSelecionados[j],catSelecionados[idx]];
+  catRenderSelecionados();
 }
 function catRenderSelecionados(){
   const el=document.getElementById('catListaSelecionados');const cnt=document.getElementById('catContador');if(cnt)cnt.textContent=catSelecionados.length;
   if(!el)return;if(!catSelecionados.length){el.innerHTML='<div class="vazio">Nenhum produto selecionado. Use os filtros ou a busca acima.</div>';return;}
   const sp=_isOn('catMostrarPreco'),sf=_isOn('catMostrarFob'),se=_isOn('catMostrarExw');
   const lista=catOrdenados();
-  const nGrp={};if(catAgrupar)lista.forEach(it=>{const g=_catGrupo(it.produto);nGrp[g]=(nGrp[g]||0)+1;});
+  const grupos=catAgrupar?_catGruposOrdem():[];
+  const porGrp={};if(catAgrupar)lista.forEach(it=>{const g=_catGrupo(it.produto);(porGrp[g]=porGrp[g]||[]).push(it);});
   let grpAtual=null;
   el.innerHTML=lista.map(it=>{
     const i=catSelecionados.indexOf(it);
-    let cab='';
-    if(catAgrupar){const g=_catGrupo(it.produto);if(g!==grpAtual){grpAtual=g;cab=`<div class="cat-grupo">${esc(g)} <span>${nGrp[g]}</span></div>`;}}
+    let cab='',primeiro,ultimo,mover;
+    if(catAgrupar){
+      const g=_catGrupo(it.produto),gi=grupos.indexOf(g),gs=JSON.stringify(g).replace(/"/g,'&quot;');
+      if(g!==grpAtual){grpAtual=g;cab=`<div class="cat-grupo">
+        <button class="btn btn-secondary btn-xs" onclick="catMoverGrupo(${gs},-1)" ${gi===0?'disabled':''} title="Subir grupo" aria-label="Subir grupo">↑</button>
+        <button class="btn btn-secondary btn-xs" onclick="catMoverGrupo(${gs},1)" ${gi===grupos.length-1?'disabled':''} title="Descer grupo" aria-label="Descer grupo">↓</button>
+        ${esc(g)} <span>${porGrp[g].length}</span></div>`;}
+      primeiro=porGrp[g][0]===it;ultimo=porGrp[g][porGrp[g].length-1]===it;mover='catMoverNoGrupo';
+    }else{primeiro=i===0;ultimo=i===catSelecionados.length-1;mover='catMoverProduto';}
     return cab+`<div class="cat-item">
-    ${catAgrupar?'':`<div class="cat-item-ordem">
-      <button class="btn btn-secondary btn-xs" onclick="catMoverProduto(${i},-1)" ${i===0?'disabled':''} title="Subir">↑</button>
-      <button class="btn btn-secondary btn-xs" onclick="catMoverProduto(${i},1)" ${i===catSelecionados.length-1?'disabled':''} title="Descer">↓</button>
-    </div>`}
+    <div class="cat-item-ordem">
+      <button class="btn btn-secondary btn-xs" onclick="${mover}(${i},-1)" ${primeiro?'disabled':''} title="Subir">↑</button>
+      <button class="btn btn-secondary btn-xs" onclick="${mover}(${i},1)" ${ultimo?'disabled':''} title="Descer">↓</button>
+    </div>
     <div class="cat-item-info">
       <div class="cat-item-nome">${esc(it.produto.nome||'')}</div>
       <div class="sub">${esc(it.produto.codigo||'')}, ${esc(it.produto.formato||'')}</div>

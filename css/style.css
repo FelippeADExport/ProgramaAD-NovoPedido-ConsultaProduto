@@ -495,7 +495,7 @@ tr:has(.ped-cb:checked) td{background:var(--accent-soft)!important}
 .cat-item-precos input{width:84px;min-height:30px;padding:4px 8px;font-size:13px}
 .cat-ordem-chave{margin-bottom:10px}
 .cat-ordem-chave .cat-toggle{font-size:13px;padding:6px 12px}
-.cat-grupo{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--accent);margin:12px 0 6px}
+.cat-grupo{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--accent);margin:12px 0 6px}
 .cat-grupo:first-child{margin-top:0}
 .cat-grupo span{font-weight:600;color:var(--text3)}
 .cat-gerar{margin-top:20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
